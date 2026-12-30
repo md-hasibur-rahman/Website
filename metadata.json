@@ -1,0 +1,6 @@
+{
+  "name": "FileForge",
+  "description": "A private, API-first universal personal file storage and management platform with multi-provider adapters, independent preview generation, custom download links, and an obsidian minimal gallery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

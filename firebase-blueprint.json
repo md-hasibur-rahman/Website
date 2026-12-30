@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner account profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "photoURL": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Owner preferences for appearance, motion, upload routing, and defaults",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "theme": { "type": "string", "enum": ["dark", "light", "system"] },
+        "reducedMotion": { "type": "boolean" },
+        "defaultProvider": { "type": "string", "enum": ["auto", "local", "github_oauth", "github_pat", "telegram_bot", "telegram_mtproto"] },
+        "defaultAlbumId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "uploadConcurrency": { "type": "number" },
+        "maxRetries": { "type": "number" },
+        "telegramLargeRoute": { "type": "string", "enum": ["telegram_mtproto", "telegram_bot", "local"] },
+        "telegramSmallRoute": { "type": "string", "enum": ["telegram_bot", "telegram_mtproto", "local"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "theme", "reducedMotion", "defaultProvider", "uploadConcurrency", "maxRetries", "updatedAt"]
+    },
+    "Album": {
+      "title": "Album",
+      "description": "Folder or custom collection for organizing files",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "coverFileId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "description", "coverFileId", "createdAt", "updatedAt"]
+    },
+    "FileRecord": {
+      "title": "FileRecord",
+      "description": "Logical file metadata record separated from binary storage",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "category": { "type": "string", "enum": ["photos", "videos", "audio", "apps", "documents", "archives", "other"] },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "extension": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "sizeBytes": { "type": "number" },
+        "checksumSha256": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "providerId": { "type": "string", "enum": ["local", "github_oauth", "github_pat", "telegram_bot", "telegram_mtproto"] },
+        "albumId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["uploading", "processing", "ready", "failed", "missing", "unavailable"] },
+        "hasThumbnail": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "mimeType", "extension", "sizeBytes", "providerId", "albumId", "status", "hasThumbnail", "createdAt", "updatedAt"]
+    },
+    "DownloadLink": {
+      "title": "DownloadLink",
+      "description": "Metadata record for a generated custom download or preview URL",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["download", "preview", "embed"] },
+        "hasPassword": { "type": "boolean" },
+        "revoked": { "type": "boolean" },
+        "downloadCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fileId", "slug", "mode", "hasPassword", "revoked", "downloadCount", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only owner security and file action audit entry",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "action", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner profile document restricted strictly to the authenticated owner"
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Owner workspace preferences and Smart Telegram Router rules"
+    },
+    "/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/Album" },
+      "description": "Owner folders and custom collections"
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/FileRecord" },
+      "description": "Owner logical file metadata index"
+    },
+    "/downloadLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/DownloadLink" },
+      "description": "Owner download URL metadata mirror"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Owner audit trail"
+    }
+  }
+}

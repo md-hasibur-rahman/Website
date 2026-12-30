@@ -1,0 +1,187 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerUid(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data) {
+      return data.keys().hasAll(['ownerId', 'theme', 'reducedMotion', 'defaultProvider', 'uploadConcurrency', 'maxRetries', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'theme', 'reducedMotion', 'defaultProvider', 'defaultAlbumId', 'uploadConcurrency', 'maxRetries', 'telegramLargeRoute', 'telegramSmallRoute', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.theme in ['dark', 'light', 'system']
+        && data.reducedMotion is bool
+        && data.defaultProvider in ['auto', 'local', 'github_oauth', 'github_pat', 'telegram_bot', 'telegram_mtproto']
+        && (!('defaultAlbumId' in data) || (data.defaultAlbumId is string && data.defaultAlbumId.size() <= 128))
+        && data.uploadConcurrency is number && data.uploadConcurrency >= 1 && data.uploadConcurrency <= 8
+        && data.maxRetries is number && data.maxRetries >= 0 && data.maxRetries <= 5
+        && (!('telegramLargeRoute' in data) || data.telegramLargeRoute in ['telegram_mtproto', 'telegram_bot', 'local'])
+        && (!('telegramSmallRoute' in data) || data.telegramSmallRoute in ['telegram_bot', 'telegram_mtproto', 'local'])
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlbum(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'description', 'coverFileId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'description', 'coverFileId', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 400
+        && data.coverFileId is string && data.coverFileId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFileRecord(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'category', 'mimeType', 'extension', 'sizeBytes', 'providerId', 'albumId', 'status', 'hasThumbnail', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'category', 'mimeType', 'extension', 'sizeBytes', 'checksumSha256', 'providerId', 'albumId', 'status', 'hasThumbnail', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 255
+        && data.category in ['photos', 'videos', 'audio', 'apps', 'documents', 'archives', 'other']
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 150
+        && data.extension is string && data.extension.size() <= 32
+        && data.sizeBytes is number && data.sizeBytes >= 0
+        && (!('checksumSha256' in data) || (data.checksumSha256 is string && data.checksumSha256.size() <= 128))
+        && data.providerId in ['local', 'github_oauth', 'github_pat', 'telegram_bot', 'telegram_mtproto']
+        && data.albumId is string && data.albumId.size() <= 128
+        && data.status in ['uploading', 'processing', 'ready', 'failed', 'missing', 'unavailable']
+        && data.hasThumbnail is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDownloadLink(data) {
+      return data.keys().hasAll(['ownerId', 'fileId', 'slug', 'mode', 'hasPassword', 'revoked', 'downloadCount', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'fileId', 'slug', 'mode', 'hasPassword', 'revoked', 'downloadCount', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && isValidId(data.fileId)
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 100 && data.slug.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.mode in ['download', 'preview', 'embed']
+        && data.hasPassword is bool
+        && data.revoked is bool
+        && data.downloadCount is number && data.downloadCount >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'action', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'action', 'summary', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 64
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    // Owner Profile (PII isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerUid(userId);
+      allow create: if isValidId(userId) && isOwnerUid(userId) && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwnerUid(userId) && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwnerUid(userId);
+        allow list: if isValidId(userId) && isOwnerUid(userId);
+        allow create: if isValidId(userId) && isValidId(settingId) && isOwnerUid(userId)
+          && isValidUserSettings(incoming()) && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(settingId) && isOwnerUid(userId)
+          && isValidUserSettings(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'reducedMotion', 'defaultProvider', 'defaultAlbumId', 'uploadConcurrency', 'maxRetries', 'telegramLargeRoute', 'telegramSmallRoute', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // Albums / Folders
+    match /albums/{albumId} {
+      allow get: if isValidId(albumId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(albumId) && isVerifiedUser() && isValidAlbum(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(albumId) && isVerifiedUser() && existing().ownerId == request.auth.uid
+        && isValidAlbum(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'coverFileId', 'updatedAt']);
+      allow delete: if isValidId(albumId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // Logical File Records
+    match /files/{fileId} {
+      allow get: if isValidId(fileId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(fileId) && isVerifiedUser() && isValidFileRecord(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(fileId) && isVerifiedUser() && existing().ownerId == request.auth.uid
+        && isValidFileRecord(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'albumId', 'status', 'hasThumbnail', 'providerId', 'updatedAt']);
+      allow delete: if isValidId(fileId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // Download Links Metadata
+    match /downloadLinks/{linkId} {
+      allow get: if isValidId(linkId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(linkId) && isVerifiedUser() && isValidDownloadLink(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(linkId) && isVerifiedUser() && existing().ownerId == request.auth.uid
+        && isValidDownloadLink(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().fileId == existing().fileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['revoked', 'downloadCount', 'slug']);
+      allow delete: if isValidId(linkId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // Append-only Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(logId) && isVerifiedUser() && isValidAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
